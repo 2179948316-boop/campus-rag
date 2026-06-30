@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>星辰科技有限公司 - 信息安全管理制度</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #333; line-height: 1.8; }
+        h1 { color: #1F4E79; text-align: center; border-bottom: 3px solid #1F4E79; padding-bottom: 16px; }
+        h2 { color: #2E75B6; border-left: 4px solid #2E75B6; padding-left: 12px; margin-top: 32px; }
+        h3 { color: #444; margin-top: 24px; }
+        table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+        th, td { border: 1px solid #ddd; padding: 10px 14px; text-align: left; }
+        th { background: #2E75B6; color: white; }
+        tr:nth-child(even) { background: #f8f9fa; }
+        .meta { text-align: center; color: #666; margin-bottom: 32px; }
+        .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 16px; margin: 16px 0; }
+        .danger { background: #f8d7da; border-left: 4px solid #dc3545; padding: 12px 16px; margin: 16px 0; }
+        .info { background: #d1ecf1; border-left: 4px solid #17a2b8; padding: 12px 16px; margin: 16px 0; }
+        ol, ul { padding-left: 24px; }
+        li { margin: 6px 0; }
+        .footer { text-align: center; color: #999; font-size: 14px; margin-top: 48px; border-top: 1px solid #eee; padding-top: 16px; }
+    </style>
+</head>
+<body>
+
+<h1>信息安全管理制度</h1>
+<div class="meta">
+    <p>文件编号：SEC-2026-001 &nbsp;|&nbsp; 版本：V2.0 &nbsp;|&nbsp; 生效日期：2026年1月1日</p>
+    <p>制定部门：信息安全委员会 &nbsp;|&nbsp; 审批人：张伟（CTO）</p>
+</div>
+
+<h2>第一章 总则</h2>
+
+<p><strong>第一条</strong> 为加强星辰科技有限公司（以下简称"公司"）的信息安全管理，保障公司信息系统和数据的安全，防范信息安全风险，依据《中华人民共和国网络安全法》《数据安全法》《个人信息保护法》等法律法规，结合公司实际情况，制定本制度。</p>
+
+<p><strong>第二条</strong> 本制度适用于公司全体员工（含正式员工、试用期员工、实习生、外包人员）以及所有使用公司信息系统的外部合作方。</p>
+
+<p><strong>第三条</strong> 信息安全管理遵循以下原则：</p>
+<ul>
+    <li><strong>最小权限原则：</strong>员工仅被授予完成工作所需的最低系统权限</li>
+    <li><strong>职责分离原则：</strong>关键操作须由不同岗位人员分工协作、相互制约</li>
+    <li><strong>纵深防御原则：</strong>采用多层次安全措施，避免单点防护失效</li>
+    <li><strong>安全审计原则：</strong>所有关键操作可追溯、可审计</li>
+</ul>
+
+<h2>第二章 账号与密码管理</h2>
+
+<p><strong>第四条</strong> 账号管理要求：</p>
+<ol>
+    <li>员工入职时由IT部门创建统一身份账号，账号与员工工号绑定，实行实名制管理</li>
+    <li>严禁共用账号，每个员工必须使用自己的账号登录系统</li>
+    <li>员工离职当天，IT部门须在18:00前注销其所有系统账号</li>
+    <li>长期出差或休假超过30天的员工，其账号应暂时禁用，返岗后重新启用</li>
+    <li>管理员账号须额外启用双因素认证（2FA），推荐使用Google Authenticator或Authy</li>
+</ol>
+
+<p><strong>第五条</strong> 密码策略：</p>
+<table>
+    <tr><th>要求项</th><th>普通用户</th><th>管理员</th></tr>
+    <tr><td>密码长度</td><td>不少于8位</td><td>不少于12位</td></tr>
+    <tr><td>复杂度要求</td><td>大小写字母+数字（三选二）</td><td>大小写字母+数字+特殊字符（四选三）</td></tr>
+    <tr><td>更换周期</td><td>每90天强制更换</td><td>每60天强制更换</td></tr>
+    <tr><td>历史密码</td><td>不得与前5次相同</td><td>不得与前10次相同</td></tr>
+    <tr><td>锁定策略</td><td>连续5次错误锁定30分钟</td><td>连续3次错误锁定1小时</td></tr>
+</table>
+
+<div class="warning">
+    <strong>重要提醒：</strong>严禁将密码写在便签纸上贴在显示器旁、通过微信/邮件明文传递密码、在浏览器中保存公司系统密码。违反者将按信息安全违规处理。
+</div>
+
+<h2>第三章 数据安全管理</h2>
+
+<p><strong>第六条</strong> 公司数据按照敏感程度分为四个等级：</p>
+<table>
+    <tr><th>数据等级</th><th>定义</th><th>示例</th><th>管控措施</th></tr>
+    <tr><td>绝密（S1）</td><td>泄露会对公司造成灾难性影响</td><td>核心源代码、用户隐私数据、财务核心数据</td><td>加密存储+最小权限+操作审批+全程审计</td></tr>
+    <tr><td>机密（S2）</td><td>泄露会对公司造成严重影响</td><td>商业合同、客户名单、薪酬数据</td><td>加密存储+部门权限+操作日志</td></tr>
+    <tr><td>内部（S3）</td><td>泄露会对公司造成一定影响</td><td>内部通知、技术文档、项目资料</td><td>全员可访问+禁止外传</td></tr>
+    <tr><td>公开（S4）</td><td>可对外公开的信息</td><td>公司简介、产品介绍、招聘信息</td><td>无需特殊管控</td></tr>
+</table>
+
+<p><strong>第七条</strong> 数据安全操作规范：</p>
+<ol>
+    <li>S1和S2级数据必须加密存储，加密算法采用AES-256</li>
+    <li>传输敏感数据须使用公司加密邮件系统或安全文件传输平台（SFTP）</li>
+    <li>禁止将S1/S2级数据存储在个人电脑、U盘、个人网盘中</li>
+    <li>涉及客户个人信息的操作须遵守《个人信息保护法》相关规定</li>
+    <li>数据导出（包括截图、复制、下载）S1级数据须提前获得部门总监书面批准</li>
+    <li>项目结束后，项目组须在30天内完成数据归档或销毁，并填写《数据处理确认表》</li>
+</ol>
+
+<div class="danger">
+    <strong>严重违规：</strong>未经批准私自拷贝、外传公司S1/S2级数据，一经发现立即解除劳动合同，并保留追究法律责任的权利。情节严重的将移交司法机关处理。
+</div>
+
+<h2>第四章 网络安全管理</h2>
+
+<p><strong>第八条</strong> 公司网络使用规范：</p>
+<ol>
+    <li>办公网络分为内网（办公区域）和访客网（会议室/前台），两个网络物理隔离</li>
+    <li>严禁在内网电脑上使用未经审批的VPN、代理工具或翻墙软件</li>
+    <li>严禁在内网环境中接入未经安全检测的外部设备（如私人笔记本、树莓派等）</li>
+    <li>办公设备禁止开启SSH远程登录、RDP远程桌面等远程服务（工作需要时须经IT部门审批）</li>
+    <li>禁止在公司网络中进行端口扫描、渗透测试等安全攻击行为（授权的安全测试除外）</li>
+</ol>
+
+<p><strong>第九条</strong> 移动办公安全：</p>
+<ul>
+    <li>外出办公须通过公司VPN接入内网，禁止在公共Wi-Fi环境下直接访问公司系统</li>
+    <li>笔记本电脑须启用全盘加密（Windows: BitLocker，macOS: FileVault）</li>
+    <li>移动设备须设置锁屏密码（6位以上），无操作5分钟自动锁屏</li>
+    <li>如设备遗失，须在2小时内向IT服务台报告，IT部门将远程擦除设备上的公司数据</li>
+</ul>
+
+<h2>第五章 安全事件管理</h2>
+
+<p><strong>第十条</strong> 安全事件分级：</p>
+<table>
+    <tr><th>事件等级</th><th>定义</th><th>响应时间</th><th>处理要求</th></tr>
+    <tr><td>P0（紧急）</td><td>核心系统被攻破、大规模数据泄露</td><td>15分钟内响应</td><td>立即启动应急预案，CTO亲自指挥，必要时报警</td></tr>
+    <tr><td>P1（严重）</td><td>非核心系统被入侵、少量数据泄露</td><td>1小时内响应</td><td>安全团队立即处置，24小时内出具事件报告</td></tr>
+    <tr><td>P2（一般）</td><td>病毒/木马感染、异常登录</td><td>4小时内响应</td><td>IT团队排查处置，3个工作日内总结报告</td></tr>
+    <tr><td>P3（轻微）</td><td>钓鱼邮件举报、弱密码提醒</td><td>1个工作日内响应</td><td>常规处理并记录</td></tr>
+</table>
+
+<p><strong>第十一条</strong> 安全事件报告流程：</p>
+<ol>
+    <li><strong>发现与报告：</strong>任何人发现可疑安全事件，应立即向信息安全邮箱 security@starcorp.com 发送邮件报告，或拨打安全热线（分机号9999）</li>
+    <li><strong>初步评估：</strong>安全团队在响应时间内完成初步评估，确定事件等级</li>
+    <li><strong>应急处置：</strong>根据事件等级启动对应的应急预案，必要时隔离受影响系统</li>
+    <li><strong>根因分析：</strong>事件处置完成后，进行根因分析（Root Cause Analysis）</li>
+    <li><strong>改进措施：</strong>根据分析结果制定改进措施，更新安全策略和应急预案</li>
+    <li><strong>事后复盘：</strong>P0/P1事件须在处置完成后5个工作日内召开复盘会议</li>
+</ol>
+
+<div class="info">
+    <strong>举报奖励：</strong>发现并报告重大安全隐患或安全事件的员工，公司将根据事件严重程度给予500-5000元的现金奖励。举报人信息严格保密。
+</div>
+
+<h2>第六章 违规处理</h2>
+
+<p><strong>第十二条</strong> 信息安全违规行为按严重程度分为三级，对应处理措施如下：</p>
+
+<table>
+    <tr><th>违规等级</th><th>行为示例</th><th>处理措施</th></tr>
+    <tr><td>轻微违规</td><td>密码不符合复杂度要求、未及时锁屏离开工位、将内部文件发到个人邮箱（非敏感内容）</td><td>口头警告+安全培训</td></tr>
+    <tr><td>一般违规</td><td>共用账号、在外网传播内部S3级文档、安装未授权软件、多次轻微违规</td><td>书面警告+扣除当月绩效工资的20%</td></tr>
+    <tr><td>严重违规</td><td>泄露S1/S2级数据、故意破坏信息系统、植入恶意代码、帮助外部人员获取未授权访问</td><td>立即解除劳动合同+追究法律责任</td></tr>
+</table>
+
+<p><strong>第十三条</strong> 所有信息安全违规事件将记入员工档案，影响年度考核和晋升评定。</p>
+
+<h2>第七章 附则</h2>
+
+<p><strong>第十四条</strong> 本制度由信息安全委员会负责解释和修订，每年至少评审一次，根据实际情况进行更新。</p>
+
+<p><strong>第十五条</strong> 本制度自2026年1月1日起施行，原2024版《信息安全管理制度》同时废止。</p>
+
+<p><strong>第十六条</strong> 本制度如与国家法律法规相抵触，以国家法律法规为准。</p>
+
+<div class="footer">
+    <p>星辰科技有限公司 &copy; 2026 &nbsp;|&nbsp; 本文件为内部管理文件，未经授权不得对外传播</p>
+</div>
+
+</body>
+</html>
