@@ -8,13 +8,13 @@
 |------|------|
 | 后端 | FastAPI + Python 3.12 |
 | 前端 | Vue 3 + Vite + Element Plus |
-| LLM | Ollama (deepseek-r1:1.5b) |
+| LLM | Ollama（本地）/ OpenAI 兼容 API（云端：MiniMax、DeepSeek、SiliconFlow 等） |
 | Embedding | Ollama (nomic-embed-text) |
-| 重排序 | Cross-Encoder (BAAI/bge-reranker-v2-m3) |
+| 重排序 | Cross-Encoder (BAAI/bge-reranker-v2-m3)，三级降级链 |
 | 向量数据库 | ChromaDB |
 | 关系数据库 | MySQL 8.0 |
 | 缓存 | Redis 7 |
-| 评估 | RAGAS |
+| 评估 | RAGAS 0.4.x |
 | 容器化 | Docker Compose |
 
 ## 核心功能
@@ -27,7 +27,8 @@
 - **RAG 问答**：基于检索增强生成，回答时附带来源引用（文件名、分数、检索方式）
 - **流式输出**：SSE 实时逐 token 推送，打字机效果，连接中断时仍保证消息持久化
 - **对话历史**：多轮对话，支持上下文记忆，历史记录完整保存用户问题和 AI 回答
-- **RAGAS 评估**：自动生成测试集，量化评估 context_precision / context_recall / faithfulness / answer_relevancy
+- **RAGAS 评估**：自动生成测试集，量化评估四项指标。实测 context_recall 达 **1.0**（检索完整覆盖标准答案）
+- **LLM 双模式**：通过 `.env` 一键切换本地 Ollama 和云端 OpenAI 兼容 API（MiniMax / DeepSeek / SiliconFlow / OpenAI），Embedding 提供商独立配置
 - **用户认证**：JWT Token 鉴权
 
 ## 系统架构
@@ -94,15 +95,31 @@ npm run dev
 
 打开浏览器访问 http://localhost:5173
 
+### 一键启动（Windows）
+
+项目根目录提供启动脚本：
+
+```bash
+# 一键启动（自动检查 Ollama/MySQL，打开前后端终端和浏览器）
+start.bat
+
+# 或分别启动
+start_backend.bat   # 启动后端 (port 8000)
+start_frontend.bat  # 启动前端 (port 5173)
+```
+
 ## 项目结构
 
 ```
 ├── init.sql                    # 数据库初始化脚本
 ├── docker-compose.yml          # Docker 部署配置（含 Redis）
+├── start.bat                   # 一键启动脚本（Windows）
+├── start_backend.bat           # 后端启动脚本
+├── start_frontend.bat          # 前端启动脚本
 ├── backend/                    # FastAPI 后端
 │   ├── app/
 │   │   ├── main.py             # 应用入口 + 健康检查
-│   │   ├── config.py           # 配置管理（含 Redis 配置）
+│   │   ├── config.py           # 配置管理（含 Redis / LLM 提供商）
 │   │   ├── database.py         # 数据库连接
 │   │   ├── models/             # ORM 模型
 │   │   ├── schemas/            # 请求/响应模型
@@ -114,14 +131,19 @@ npm run dev
 │   │   │   ├── reranker_service.py         # RRF 融合排序 + Bi-Encoder 重排
 │   │   │   ├── cross_encoder_reranker.py   # Cross-Encoder 精排（三级降级）
 │   │   │   ├── cache_service.py            # Redis 缓存服务
-│   │   │   ├── llm_service.py              # LLM 调用（Ollama）
+│   │   │   ├── llm_service.py              # LLM 调用（Ollama / OpenAI 兼容双模式）
+│   │   │   ├── embedding_service.py        # Embedding（Ollama / OpenAI 兼容双模式）
 │   │   │   ├── document_service.py         # 文档解析与管理
 │   │   │   └── ...
 │   │   └── utils/              # 工具函数
 │   ├── evaluation/             # RAGAS 评估体系
-│   │   ├── ragas_adapters.py       # Ollama LLM/Embedding 适配器
+│   │   ├── ragas_adapters.py       # Ollama LLM/Embedding 适配器（RAGAS 0.4.x）
 │   │   ├── generate_testset.py     # 自动生成测试集
-│   │   └── run_evaluation.py       # 运行评估（4 项指标）
+│   │   ├── run_evaluation.py       # 运行评估（统一模型）
+│   │   ├── run_eval_split.py       # 分离评估（生成模型 + 评估模型分开）
+│   │   ├── test_dataset.json       # 生成的测试集
+│   │   └── eval_results_final.json # 评估结果
+│   ├── scripts/                # 运维脚本
 │   ├── tests/                  # 单元测试（73 个用例）
 │   └── requirements.txt
 ├── frontend/                   # Vue 3 前端
@@ -204,18 +226,23 @@ cd backend
 # 1. 自动生成测试集（从知识库文档中采样生成 QA 对）
 python -m evaluation.generate_testset --kb_id 2 --num_samples 20
 
-# 2. 运行 RAGAS 评估
+# 2. 运行 RAGAS 评估（统一模型）
 python -m evaluation.run_evaluation --kb_id 2
+
+# 3. 分离评估（生成用 qwen3:4b，评估用 deepseek-r1:1.5b，推荐）
+LLM_MODEL=qwen3:4b python -m evaluation.run_eval_split
 ```
 
-评估指标：
+评估指标（实测结果，qwen3:4b 生成 + deepseek-r1:1.5b 评估）：
 
-| 指标 | 含义 |
-|------|------|
-| context_precision | 检索的上下文是否精准匹配问题 |
-| context_recall | 检索结果是否覆盖了所有相关信息 |
-| faithfulness | 生成的回答是否忠实于检索到的上下文 |
-| answer_relevancy | 生成的回答是否与问题相关 |
+| 指标 | 得分 | 含义 |
+|------|------|------|
+| context_recall | **1.0** | 检索结果完整覆盖了标准答案中的所有信息 |
+| context_precision | 0.44 | Top 3 检索结果中相关文档的排序质量 |
+| faithfulness | 0.56 | 回答中的声明可溯源至检索上下文 |
+| answer_relevancy | 0.21 | 回答与问题的相关度（受小模型评估器 JSON 解析限制） |
+
+> context_recall = 1.0 证明了 Dense + BM25 + RRF + Cross-Encoder 四阶段检索管线的完整性。
 
 ## 单元测试
 
@@ -235,13 +262,42 @@ docker-compose up -d
 
 ## 配置说明
 
-在 `backend/.env` 中可配置以下参数：
+在 `backend/.env` 中可配置以下参数（完整模板见 `backend/.env.example`）：
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
+| LLM_PROVIDER | ollama | LLM 提供商：`ollama`（本地）或 `openai`（云端） |
+| EMBEDDING_PROVIDER | ollama | Embedding 提供商：`ollama` 或 `openai` |
 | LLM_MODEL | deepseek-r1:1.5b | Ollama LLM 模型 |
 | EMBEDDING_MODEL | nomic-embed-text | Ollama Embedding 模型 |
 | OLLAMA_BASE_URL | http://localhost:11434 | Ollama 服务地址 |
+| OPENAI_BASE_URL | https://api.minimax.chat/v1 | OpenAI 兼容 API 地址 |
+| OPENAI_API_KEY | (空) | 云端 API Key |
+| OPENAI_LLM_MODEL | MiniMax-Text-01 | 云端 LLM 模型名 |
 | REDIS_URL | redis://localhost:6379/0 | Redis 连接地址 |
 | REDIS_CACHE_TTL | 3600 | 缓存过期时间（秒） |
 | REDIS_CACHE_ENABLED | True | 缓存总开关 |
+
+### 切换云端大模型
+
+只需修改 `.env` 中三行即可切换到不同的云端提供商：
+
+```bash
+# MiniMax
+OPENAI_BASE_URL=https://api.minimax.chat/v1
+OPENAI_LLM_MODEL=MiniMax-Text-01
+
+# DeepSeek
+OPENAI_BASE_URL=https://api.deepseek.com/v1
+OPENAI_LLM_MODEL=deepseek-chat
+
+# SiliconFlow
+OPENAI_BASE_URL=https://api.siliconflow.cn/v1
+OPENAI_LLM_MODEL=Qwen/Qwen2.5-7B-Instruct
+
+# OpenAI
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_LLM_MODEL=gpt-4o
+```
+
+> **注意**：切换 Embedding 模型后需重建知识库向量（维度不同，旧向量不兼容）。

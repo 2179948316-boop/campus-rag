@@ -22,10 +22,22 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
-    # Ollama 配置
+    # Ollama 配置（本地模式）
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "deepseek-r1:1.5b"
     EMBEDDING_MODEL: str = "nomic-embed-text"
+
+    # LLM 提供商选择: "ollama" 或 "openai"
+    LLM_PROVIDER: str = "ollama"
+
+    # OpenAI 兼容 API 配置（适用于 MiniMax/DeepSeek/SiliconFlow/OpenAI 等）
+    OPENAI_BASE_URL: str = "https://api.minimax.chat/v1"
+    OPENAI_API_KEY: str = ""
+    OPENAI_LLM_MODEL: str = "MiniMax-Text-01"
+    OPENAI_EMBEDDING_MODEL: str = ""  # 留空则 Embedding 仍用 Ollama
+
+    # Embedding 提供商选择: "ollama" 或 "openai"（独立于 LLM_PROVIDER）
+    EMBEDDING_PROVIDER: str = "ollama"
 
     # Chroma 配置
     CHROMA_PERSIST_DIR: str = "../data/chroma_db"

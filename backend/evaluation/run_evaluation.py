@@ -142,14 +142,36 @@ async def run_evaluation(
             "answer": generated_answers,
         })
 
+        from ragas.run_config import RunConfig
+
+        run_config = RunConfig(
+            max_workers=2,
+            timeout=300,
+            max_retries=2,
+        )
+
         results = evaluate(
             eval_dataset,
             metrics=[context_precision, context_recall, faithfulness, answer_relevancy],
             llm=OllamaLLM(),
             embeddings=OllamaEmbeddings(),
+            run_config=run_config,
         )
 
-        metrics = dict(results)
+        metrics = {}
+        try:
+            df = results.to_pandas()
+            for col in df.columns:
+                if col in ["context_precision", "context_recall", "faithfulness", "answer_relevancy"]:
+                    metrics[col] = float(df[col].mean())
+        except Exception:
+            try:
+                for name in ["context_precision", "context_recall", "faithfulness", "answer_relevancy"]:
+                    if hasattr(results, name):
+                        metrics[name] = float(getattr(results, name))
+            except Exception:
+                if hasattr(results, '_scores_dict'):
+                    metrics = {k: float(v) for k, v in results._scores_dict.items()}
 
     except ImportError as e:
         logger.error(f"RAGAS 未安装: {e}。请运行 pip install ragas datasets")
