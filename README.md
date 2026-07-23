@@ -30,6 +30,7 @@
 - **RAGAS 评估**：自动生成测试集，量化评估四项指标。实测 context_recall 达 **1.0**（检索完整覆盖标准答案）
 - **LLM 双模式**：通过 `.env` 一键切换本地 Ollama 和云端 OpenAI 兼容 API（MiniMax / DeepSeek / SiliconFlow / OpenAI），Embedding 提供商独立配置
 - **用户认证**：JWT Token 鉴权
+- **多租户组织**：创建组织/团队，邀请成员加入，组织内共享知识库。管理员创建组织知识库后，所有成员均可上传文档和问答，无需共享账号
 
 ## 系统架构
 
@@ -123,7 +124,7 @@ start_frontend.bat  # 启动前端 (port 5173)
 │   │   ├── database.py         # 数据库连接
 │   │   ├── models/             # ORM 模型
 │   │   ├── schemas/            # 请求/响应模型
-│   │   ├── routers/            # API 路由
+│   │   ├── routers/            # API 路由（含组织管理）
 │   │   ├── services/           # 业务逻辑
 │   │   │   ├── rag_service.py              # RAG 管线主流程
 │   │   │   ├── vector_service.py           # Dense 向量检索
@@ -217,6 +218,12 @@ Bi-Encoder 余弦相似度 (已有的 Embedding 模型)
 | GET | /api/conversations | 对话列表 |
 | GET | /api/conversations/{id}/messages | 消息列表 |
 | GET | /api/health | 系统健康检查（含缓存/重排状态） |
+| POST | /api/organizations | 创建组织 |
+| GET | /api/organizations | 我的组织列表 |
+| GET | /api/organizations/{id}/members | 组织成员列表 |
+| POST | /api/organizations/{id}/members | 邀请成员（按用户名） |
+| DELETE | /api/organizations/{id}/members/{uid} | 移除成员 |
+| DELETE | /api/organizations/{id} | 解散组织 |
 
 ## 评估体系
 

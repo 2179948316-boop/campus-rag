@@ -17,6 +17,7 @@
             :value="kb.id"
           >
             <span>{{ kb.name }}</span>
+            <el-tag v-if="kb.org_name" size="small" type="success" style="float: right; margin-left: 4px">{{ kb.org_name }}</el-tag>
             <el-tag size="small" type="info" style="float: right">{{ kb.document_count }}</el-tag>
           </el-option>
         </el-select>
@@ -120,6 +121,17 @@
         <el-form-item label="描述">
           <el-input v-model="newKb.description" type="textarea" :rows="3" placeholder="可选" />
         </el-form-item>
+        <el-form-item label="所属空间">
+          <el-select v-model="newKb.org_id" placeholder="个人空间（私有）" clearable style="width: 100%">
+            <el-option label="个人空间（仅自己可见）" :value="null" />
+            <el-option
+              v-for="org in organizations"
+              :key="org.id"
+              :label="org.name"
+              :value="org.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showCreateKb = false">取消</el-button>
@@ -137,8 +149,10 @@ import {
   getKnowledgeBases, createKnowledgeBase,
   uploadDocument, getDocuments, deleteDocument
 } from '../api/document'
+import { getOrganizations } from '../api/organization'
 
 const knowledgeBases = ref([])
+const organizations = ref([])
 const selectedKbId = ref(null)
 const documents = ref([])
 const fileList = ref([])
@@ -146,7 +160,7 @@ const uploading = ref(false)
 const uploadProgress = ref(0)
 const showCreateKb = ref(false)
 const creatingKb = ref(false)
-const newKb = ref({ name: '', description: '' })
+const newKb = ref({ name: '', description: '', org_id: null })
 const uploadRef = ref(null)
 
 async function loadKnowledgeBases() {
@@ -222,11 +236,15 @@ async function handleCreateKb() {
   }
   creatingKb.value = true
   try {
-    const kb = await createKnowledgeBase(newKb.value)
+    const kb = await createKnowledgeBase({
+      name: newKb.value.name,
+      description: newKb.value.description,
+      org_id: newKb.value.org_id,
+    })
     knowledgeBases.value.unshift(kb)
     selectedKbId.value = kb.id
     showCreateKb.value = false
-    newKb.value = { name: '', description: '' }
+    newKb.value = { name: '', description: '', org_id: null }
     ElMessage.success('知识库创建成功')
   } catch (e) {} finally {
     creatingKb.value = false
@@ -265,7 +283,15 @@ watch(selectedKbId, () => {
   loadDocuments()
 })
 
-onMounted(loadKnowledgeBases)
+onMounted(async () => {
+  await Promise.all([loadKnowledgeBases(), loadOrganizations()])
+})
+
+async function loadOrganizations() {
+  try {
+    organizations.value = await getOrganizations()
+  } catch (e) {}
+}
 </script>
 
 <style scoped>

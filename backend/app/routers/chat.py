@@ -12,6 +12,7 @@ from app.schemas import (
     ChatRequest, ConversationCreate, ConversationResponse, MessageResponse
 )
 from app.routers.auth import get_current_user
+from app.routers.knowledge import check_kb_access
 from app.services.rag_service import rag_chat_stream
 
 router = APIRouter(tags=["聊天"])
@@ -104,6 +105,9 @@ async def chat(
     RAG 流式问答接口。
     返回 SSE (Server-Sent Events) 流。
     """
+    # 校验知识库访问权限（个人/组织成员）
+    await check_kb_access(db, data.kb_id, user.id)
+
     conversation_id = data.conversation_id
 
     # 如果没有 conversation_id，创建新对话

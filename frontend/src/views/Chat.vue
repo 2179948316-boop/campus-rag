@@ -20,6 +20,36 @@
         <span class="sidebar-title">知识库问答</span>
       </div>
 
+      <!-- 组织/空间切换 -->
+      <div class="org-selector">
+        <el-select
+          v-model="currentOrgId"
+          placeholder="工作空间"
+          size="small"
+          style="width: 100%"
+          @change="handleOrgChange"
+        >
+          <el-option label="个人空间" :value="null" />
+          <el-option
+            v-for="org in organizations"
+            :key="org.id"
+            :label="org.name"
+            :value="org.id"
+          >
+            <span>{{ org.name }}</span>
+            <el-tag size="small" type="success" style="float: right">{{ org.member_count }} 人</el-tag>
+          </el-option>
+        </el-select>
+        <el-button
+          size="small"
+          :icon="Setting"
+          circle
+          @click="showOrgManage = true"
+          style="margin-left: 8px; flex-shrink: 0"
+          title="组织管理"
+        />
+      </div>
+
       <!-- 知识库选择 -->
       <div class="kb-selector">
         <el-select
@@ -30,12 +60,13 @@
           @change="handleKbChange"
         >
           <el-option
-            v-for="kb in knowledgeBases"
+            v-for="kb in filteredKnowledgeBases"
             :key="kb.id"
             :label="kb.name"
             :value="kb.id"
           >
             <span>{{ kb.name }}</span>
+            <el-tag v-if="kb.org_name" size="small" type="success" style="float: right; margin-left: 4px">{{ kb.org_name }}</el-tag>
             <el-tag size="small" type="info" style="float: right">{{ kb.document_count }} 文档</el-tag>
           </el-option>
         </el-select>
@@ -229,11 +260,95 @@
             placeholder="可选，描述知识库用途"
           />
         </el-form-item>
+        <el-form-item label="所属空间">
+          <el-select v-model="newKb.org_id" placeholder="个人空间（私有）" clearable style="width: 100%">
+            <el-option label="个人空间（仅自己可见）" :value="null" />
+            <el-option
+              v-for="org in adminOrganizations"
+              :key="org.id"
+              :label="org.name"
+              :value="org.id"
+            />
+          </el-select>
+          <div class="form-tip">选择组织后，该组织所有成员均可访问此知识库</div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showCreateKb = false">取消</el-button>
         <el-button type="primary" @click="handleCreateKb" :loading="creatingKb">创建</el-button>
       </template>
+    </el-dialog>
+
+    <!-- 组织管理弹窗 -->
+    <el-dialog v-model="showOrgManage" title="组织管理" width="560px">
+      <!-- 创建组织 -->
+      <div class="org-create-section">
+        <el-input
+          v-model="newOrgName"
+          placeholder="输入新组织名称"
+          style="width: 240px"
+          size="default"
+        />
+        <el-button type="primary" @click="handleCreateOrg" :loading="creatingOrg" style="margin-left: 12px">
+          创建组织
+        </el-button>
+      </div>
+
+      <el-divider />
+
+      <!-- 组织列表 + 成员管理 -->
+      <div v-if="organizations.length === 0" style="text-align: center; color: #909399; padding: 20px 0">
+        暂未加入任何组织
+      </div>
+      <div v-for="org in organizations" :key="org.id" class="org-item">
+        <div class="org-item-header">
+          <span class="org-item-name">{{ org.name }}</span>
+          <el-tag size="small">{{ org.member_count }} 人</el-tag>
+          <el-button
+            v-if="org.owner_id === userStore.user?.id"
+            type="danger"
+            size="small"
+            text
+            @click="handleDeleteOrg(org)"
+          >
+            解散
+          </el-button>
+        </div>
+
+        <!-- 展开成员列表 -->
+        <div v-if="expandedOrgId === org.id" class="org-members">
+          <div v-for="m in orgMembers" :key="m.id" class="member-row">
+            <span>{{ m.username }}</span>
+            <el-tag size="small" :type="m.role === 'admin' ? 'warning' : 'info'">
+              {{ m.role === 'admin' ? '管理员' : '成员' }}
+            </el-tag>
+            <el-button
+              v-if="m.role !== 'admin' || m.user_id !== userStore.user?.id"
+              type="danger"
+              size="small"
+              text
+              :icon="Delete"
+              @click="handleRemoveMember(org.id, m)"
+            />
+          </div>
+          <!-- 添加成员 -->
+          <div class="add-member-row">
+            <el-input v-model="newMemberUsername" placeholder="输入用户名" size="small" style="width: 160px" />
+            <el-button size="small" type="primary" @click="handleAddMember(org.id)" style="margin-left: 8px">
+              邀请
+            </el-button>
+          </div>
+        </div>
+
+        <el-button
+          text
+          size="small"
+          @click="toggleOrgExpand(org.id)"
+          style="margin-top: 4px"
+        >
+          {{ expandedOrgId === org.id ? '收起成员' : '查看成员' }}
+        </el-button>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -245,7 +360,7 @@ import {
   DataAnalysis, Plus, EditPen, ChatDotRound, Delete,
   Document, SwitchButton, User, Monitor, Promotion,
   ChatLineSquare, Files, Search, List,
-  Fold, CloseBold, CopyDocument
+  Fold, CloseBold, CopyDocument, Setting
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { marked } from 'marked'
@@ -253,6 +368,10 @@ import { useUserStore } from '../stores/user'
 import { useChatStore } from '../stores/chat'
 import { getKnowledgeBases, createKnowledgeBase } from '../api/document'
 import { getConversations, getMessages, deleteConversation, chatStream } from '../api/chat'
+import {
+  getOrganizations, createOrganization, deleteOrganization,
+  getOrgMembers, addOrgMember, removeOrgMember
+} from '../api/organization'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -270,15 +389,40 @@ const streamingContent = ref('')
 const currentSources = ref([])
 const showCreateKb = ref(false)
 const creatingKb = ref(false)
-const newKb = ref({ name: '', description: '' })
+const newKb = ref({ name: '', description: '', org_id: null })
 const isMobile = ref(false)
 const sidebarVisible = ref(false)
 let abortStream = null
+
+// 组织相关状态
+const currentOrgId = ref(null)
+const organizations = ref([])
+const showOrgManage = ref(false)
+const creatingOrg = ref(false)
+const newOrgName = ref('')
+const expandedOrgId = ref(null)
+const orgMembers = ref([])
+const newMemberUsername = ref('')
 
 const messages = computed(() => chatStore.messages)
 const currentKbName = computed(() => {
   const kb = knowledgeBases.value.find(k => k.id === selectedKbId.value)
   return kb ? kb.name : ''
+})
+
+// 按当前空间过滤知识库
+const filteredKnowledgeBases = computed(() => {
+  if (currentOrgId.value === null) {
+    // 个人空间：只显示个人知识库
+    return knowledgeBases.value.filter(kb => !kb.org_id)
+  }
+  // 组织空间：显示该组织的知识库
+  return knowledgeBases.value.filter(kb => kb.org_id === currentOrgId.value)
+})
+
+// 用户担任 admin 的组织（用于创建知识库时选择）
+const adminOrganizations = computed(() => {
+  return organizations.value
 })
 
 // Markdown 渲染
@@ -317,6 +461,23 @@ async function loadConversations() {
   } catch (e) {}
 }
 
+// 加载组织列表
+async function loadOrganizations() {
+  try {
+    organizations.value = await getOrganizations()
+  } catch (e) {}
+}
+
+// 切换工作空间
+function handleOrgChange() {
+  // 切换空间后重置知识库选择
+  selectedKbId.value = null
+  const filtered = filteredKnowledgeBases.value
+  if (filtered.length > 0) {
+    selectedKbId.value = filtered[0].id
+  }
+}
+
 // 选择知识库
 function handleKbChange(kbId) {
   selectedKbId.value = kbId
@@ -330,11 +491,16 @@ async function handleCreateKb() {
   }
   creatingKb.value = true
   try {
-    const kb = await createKnowledgeBase(newKb.value)
+    const payload = {
+      name: newKb.value.name,
+      description: newKb.value.description,
+      org_id: newKb.value.org_id ?? currentOrgId.value ?? null,
+    }
+    const kb = await createKnowledgeBase(payload)
     knowledgeBases.value.unshift(kb)
     selectedKbId.value = kb.id
     showCreateKb.value = false
-    newKb.value = { name: '', description: '' }
+    newKb.value = { name: '', description: '', org_id: null }
     ElMessage.success('知识库创建成功')
   } catch (e) {} finally {
     creatingKb.value = false
@@ -531,6 +697,75 @@ function handleResize() {
   checkMobile()
 }
 
+// ============ 组织管理 ============
+
+async function handleCreateOrg() {
+  if (!newOrgName.value.trim()) {
+    ElMessage.warning('请输入组织名称')
+    return
+  }
+  creatingOrg.value = true
+  try {
+    await createOrganization({ name: newOrgName.value.trim() })
+    newOrgName.value = ''
+    await loadOrganizations()
+    ElMessage.success('组织创建成功')
+  } catch (e) {} finally {
+    creatingOrg.value = false
+  }
+}
+
+async function handleDeleteOrg(org) {
+  try {
+    await ElMessageBox.confirm(`确定解散组织「${org.name}」？该操作不可恢复。`, '警告', { type: 'warning' })
+    await deleteOrganization(org.id)
+    await loadOrganizations()
+    if (currentOrgId.value === org.id) {
+      currentOrgId.value = null
+      handleOrgChange()
+    }
+    ElMessage.success('组织已解散')
+  } catch (e) {}
+}
+
+async function toggleOrgExpand(orgId) {
+  if (expandedOrgId.value === orgId) {
+    expandedOrgId.value = null
+    orgMembers.value = []
+    return
+  }
+  expandedOrgId.value = orgId
+  try {
+    orgMembers.value = await getOrgMembers(orgId)
+  } catch (e) {
+    orgMembers.value = []
+  }
+}
+
+async function handleAddMember(orgId) {
+  if (!newMemberUsername.value.trim()) {
+    ElMessage.warning('请输入用户名')
+    return
+  }
+  try {
+    await addOrgMember(orgId, { username: newMemberUsername.value.trim() })
+    newMemberUsername.value = ''
+    orgMembers.value = await getOrgMembers(orgId)
+    await loadOrganizations()
+    ElMessage.success('成员已添加')
+  } catch (e) {}
+}
+
+async function handleRemoveMember(orgId, member) {
+  try {
+    await ElMessageBox.confirm(`确定移除成员「${member.username}」？`, '提示', { type: 'warning' })
+    await removeOrgMember(orgId, member.user_id)
+    orgMembers.value = await getOrgMembers(orgId)
+    await loadOrganizations()
+    ElMessage.success('成员已移除')
+  } catch (e) {}
+}
+
 // 跳转文档管理
 function goToDocuments() {
   router.push('/documents')
@@ -547,7 +782,7 @@ watch(messages, scrollToBottom, { deep: true })
 onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', handleResize)
-  await Promise.all([loadKnowledgeBases(), loadConversations()])
+  await Promise.all([loadKnowledgeBases(), loadConversations(), loadOrganizations()])
 })
 
 onUnmounted(() => {
@@ -589,6 +824,68 @@ onUnmounted(() => {
   padding: 12px 16px;
   display: flex;
   align-items: center;
+}
+
+.org-selector {
+  padding: 12px 16px 0;
+  display: flex;
+  align-items: center;
+}
+
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.org-create-section {
+  display: flex;
+  align-items: center;
+}
+
+.org-item {
+  padding: 12px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.org-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.org-item-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.org-members {
+  margin-top: 8px;
+  padding: 8px;
+  background: #f5f7fa;
+  border-radius: 6px;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.member-row span {
+  flex: 1;
+}
+
+.add-member-row {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #dcdfe6;
 }
 
 .new-chat-btn {

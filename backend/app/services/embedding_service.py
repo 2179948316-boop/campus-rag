@@ -34,21 +34,21 @@ def _get_embedding_model() -> str:
     return settings.EMBEDDING_MODEL
 
 
-async def get_embedding(text: str) -> List[float]:
-    """获取单个文本的 embedding 向量"""
+async def get_embedding(text: str, embed_type: str = "query") -> List[float]:
+    """获取单个文本的 embedding 向量（embed_type: query/db，MiniMax 需要区分）"""
     if _is_openai_mode():
-        results = await _openai_embeddings([text])
+        results = await _openai_embeddings([text], embed_type=embed_type)
         return results[0]
     else:
         return await _ollama_get_embedding(text)
 
 
-async def get_embeddings(texts: List[str]) -> List[List[float]]:
-    """批量获取文本的 embedding 向量"""
+async def get_embeddings(texts: List[str], embed_type: str = "db") -> List[List[float]]:
+    """批量获取文本的 embedding 向量（embed_type: db/query，MiniMax 需要区分）"""
     if not texts:
         return []
     if _is_openai_mode():
-        return await _openai_embeddings(texts)
+        return await _openai_embeddings(texts, embed_type=embed_type)
     else:
         return await _ollama_get_embeddings(texts)
 
@@ -83,21 +83,38 @@ async def _ollama_get_embeddings(texts: List[str]) -> List[List[float]]:
 
 # ==================== OpenAI 兼容模式 ====================
 
-async def _openai_embeddings(texts: List[str]) -> List[List[float]]:
-    """OpenAI 兼容 API 批量 embedding"""
+def _is_minimax_embedding() -> bool:
+    """判断是否为 MiniMax embedding 模型（API 格式与 OpenAI 不兼容）"""
+    model = _get_embedding_model()
+    return "embo" in model.lower()
+
+
+async def _openai_embeddings(texts: List[str], embed_type: str = "db") -> List[List[float]]:
+    """OpenAI 兼容 API 批量 embedding（自动适配 MiniMax 格式）"""
     model = _get_embedding_model()
     url = f"{settings.OPENAI_BASE_URL}/embeddings"
     headers = _get_headers()
 
+    if _is_minimax_embedding():
+        # MiniMax 格式: {"model": "embo-01", "texts": [...], "type": "db"/"query"}
+        # 响应: {"vectors": [[...], ...], "base_resp": {"status_code": 0}}
+        payload = {"model": model, "texts": texts, "type": embed_type}
+    else:
+        # 标准 OpenAI 格式
+        payload = {"model": model, "input": texts}
+
     async with httpx.AsyncClient(timeout=120.0) as client:
-        response = await client.post(
-            url,
-            json={"model": model, "input": texts},
-            headers=headers,
-        )
+        response = await client.post(url, json=payload, headers=headers)
         response.raise_for_status()
         data = response.json()
-        # OpenAI 格式: {"data": [{"embedding": [...], "index": 0}, ...]}
-        # 按 index 排序确保顺序正确
-        sorted_data = sorted(data["data"], key=lambda x: x["index"])
-        return [item["embedding"] for item in sorted_data]
+
+        if _is_minimax_embedding():
+            # MiniMax 响应: {"vectors": [[...], ...]}
+            vectors = data.get("vectors")
+            if vectors is None:
+                raise RuntimeError(f"MiniMax embedding 返回异常: {data.get('base_resp', {})}")
+            return vectors
+        else:
+            # OpenAI 格式: {"data": [{"embedding": [...], "index": 0}, ...]}
+            sorted_data = sorted(data["data"], key=lambda x: x["index"])
+            return [item["embedding"] for item in sorted_data]

@@ -29,16 +29,51 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
+# ============ 组织相关 ============
+
+class OrgCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = None
+
+class OrgResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    owner_id: int
+    member_count: int = 0
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class OrgMemberAdd(BaseModel):
+    username: str = Field(..., min_length=2, max_length=50)
+    role: str = Field(default="member", pattern="^(admin|member)$")
+
+class OrgMemberResponse(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    role: str
+    joined_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 # ============ 知识库相关 ============
 
 class KBCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = None
+    org_id: Optional[int] = None  # 不传则为个人私有知识库
 
 class KBResponse(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    org_id: Optional[int] = None
+    org_name: Optional[str] = None
     document_count: int = 0
     created_at: datetime
 

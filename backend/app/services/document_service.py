@@ -114,14 +114,14 @@ async def process_document_upload(
         raise e
 
 
-async def delete_document(db: AsyncSession, doc_id: int, user_id: int):
-    """删除文档：移除向量 + 文件 + 数据库记录"""
+async def delete_document(db: AsyncSession, doc_id: int, user_id: int = None):
+    """删除文档：移除向量 + 文件 + 数据库记录（权限由路由层校验）"""
     result = await db.execute(
-        select(Document).where(Document.id == doc_id, Document.user_id == user_id)
+        select(Document).where(Document.id == doc_id)
     )
     doc = result.scalar_one_or_none()
     if not doc:
-        raise ValueError("文档不存在或无权限")
+        raise ValueError("文档不存在")
 
     kb_id = doc.kb_id
 

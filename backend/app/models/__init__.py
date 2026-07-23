@@ -1,5 +1,5 @@
 """ORM 模型 - 统一导出"""
-from sqlalchemy import Column, BigInteger, String, Text, Integer, DateTime, JSON, ForeignKey
+from sqlalchemy import Column, BigInteger, String, Text, Integer, DateTime, JSON, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -17,6 +17,36 @@ class User(Base):
 
     knowledge_bases = relationship("KnowledgeBase", back_populates="user", cascade="all, delete-orphan")
     conversations = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
+    owned_orgs = relationship("Organization", back_populates="owner", cascade="all, delete-orphan")
+    org_memberships = relationship("OrgMember", back_populates="user", cascade="all, delete-orphan")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    name = Column(String(100), nullable=False)
+    description = Column(Text)
+    owner_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+
+    owner = relationship("User", back_populates="owned_orgs")
+    members = relationship("OrgMember", back_populates="organization", cascade="all, delete-orphan")
+    knowledge_bases = relationship("KnowledgeBase", back_populates="organization")
+
+
+class OrgMember(Base):
+    __tablename__ = "org_members"
+    __table_args__ = (UniqueConstraint("org_id", "user_id", name="uk_org_user"),)
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id = Column(BigInteger, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role = Column(String(20), default="member")  # admin / member
+    joined_at = Column(DateTime, server_default=func.now())
+
+    organization = relationship("Organization", back_populates="members")
+    user = relationship("User", back_populates="org_memberships")
 
 
 class KnowledgeBase(Base):
@@ -24,12 +54,14 @@ class KnowledgeBase(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    org_id = Column(BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True)
     name = Column(String(100), nullable=False)
     description = Column(Text)
     document_count = Column(Integer, default=0)
     created_at = Column(DateTime, server_default=func.now())
 
     user = relationship("User", back_populates="knowledge_bases")
+    organization = relationship("Organization", back_populates="knowledge_bases")
     documents = relationship("Document", back_populates="knowledge_base", cascade="all, delete-orphan")
 
 

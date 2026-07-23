@@ -7,7 +7,7 @@ import traceback
 import os
 
 from app.config import get_settings
-from app.routers import auth, knowledge, documents, chat
+from app.routers import auth, knowledge, documents, chat, organizations
 
 settings = get_settings()
 
@@ -37,7 +37,7 @@ app = FastAPI(
 # CORS - 允许前端跨域访问
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5175", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:5175"],
+    allow_origins=["http://localhost:5173", "http://localhost:5175", "http://localhost:5177", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:5175", "http://127.0.0.1:5177"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -57,6 +57,7 @@ app.include_router(auth.router)
 app.include_router(knowledge.router)
 app.include_router(documents.router)
 app.include_router(chat.router)
+app.include_router(organizations.router)
 
 
 @app.get("/api/health")
